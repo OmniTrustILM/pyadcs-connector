@@ -104,6 +104,7 @@ def discover_certificates(request_dto, discovery_history):
         cas = DumpParser.parse_authority_data(result)
 
     total_certificates = []
+    ca_names = []
     for ca in cas:
         if not templates:
             page = 1
@@ -130,6 +131,7 @@ def discover_certificates(request_dto, discovery_history):
                         ca, template, issued_after, page, ADCS_SEARCH_PAGE_SIZE))
                     certificates = DumpParser.parse_certificates(result)
                     total_certificates.extend(certificates)
+        ca_names.extend([ca.name] * (len(total_certificates) - len(ca_names)))
 
     session.disconnect()
 
@@ -164,8 +166,8 @@ def discover_certificates(request_dto, discovery_history):
                          .values_list("fingerprint", "id"))
         DiscoveryCertificate.objects.bulk_create([
             DiscoveryCertificate(discovery_id=dh.id, certificate_id=id_by_fp[fp],
-                                  meta=get_certificate_meta(cas, cert.template))
-            for fp, cert in zip(fingerprints, total_certificates)])
+                                  meta=get_certificate_meta(ca_name, cert.template))
+            for fp, cert, ca_name in zip(fingerprints, total_certificates, ca_names)])
 
         dh.status = DiscoveryStatus.COMPLETED.value
         dh.save(update_fields=["status"])
@@ -209,7 +211,7 @@ def get_discovery_history_data(discovery_history_request: DiscoveryHistoryReques
     return discovery_history_response
 
 
-def get_certificate_meta(cas, template_name):
-    meta_list = [get_ca_name_metadata_attribute(cas[0].name), get_template_name_metadata_attribute(template_name)]
+def get_certificate_meta(ca_name, template_name):
+    meta_list = [get_ca_name_metadata_attribute(ca_name), get_template_name_metadata_attribute(template_name)]
 
     return meta_list

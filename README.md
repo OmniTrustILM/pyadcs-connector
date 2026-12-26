@@ -41,8 +41,8 @@ PyADCS `Connector` is provided as a Docker container. Pull the image with `docke
 | `DATABASE_SCHEMA`             | Database schema to use                                             | ![](https://img.shields.io/badge/-NO-red.svg)      | `pyadcs`      |
 | `LOG_LEVEL`                   | Logging level, allowed values are `INFO`, `DEBUG`, `ERROR`, `WARN` | ![](https://img.shields.io/badge/-NO-red.svg)      | `INFO`        |
 | `ADCS_SEARCH_PAGE_SIZE`       | Number of entries to return in one page                            | ![](https://img.shields.io/badge/-NO-red.svg)      | `1000`        |
-| `ADCS_ISSUE_POLLING_INTERVAL` | Time in milliseconds before the second check for the certificate   | ![](https://img.shields.io/badge/-NO-red.svg)      | `100`         |
-| `ADCS_ISSUE_POLLING_TIMEOUT`  | Timeout in milliseconds, has no effect at present                  | ![](https://img.shields.io/badge/-NO-red.svg)      | `3000`        |
+| `ADCS_ISSUE_POLLING_INTERVAL` | Time in milliseconds between the checks for the certificate        | ![](https://img.shields.io/badge/-NO-red.svg)      | `100`         |
+| `ADCS_ISSUE_POLLING_TIMEOUT`  | Time in milliseconds to wait for the certificate                   | ![](https://img.shields.io/badge/-NO-red.svg)      | `3000`        |
 | `GUNICORN_WORKERS`            | Number of Gunicorn worker processes                                | ![](https://img.shields.io/badge/-NO-red.svg)      | CPU count of the node |
 | `GUNICORN_THREADS`            | Number of threads per Gunicorn worker                              | ![](https://img.shields.io/badge/-NO-red.svg)      | `4`           |
 | `CERTIFICATE_CLEANUP_ENABLED` | Enables the scheduled orphaned-certificate cleanup                 | ![](https://img.shields.io/badge/-NO-red.svg)      | `true`        |

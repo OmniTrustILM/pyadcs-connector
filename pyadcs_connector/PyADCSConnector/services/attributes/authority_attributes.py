@@ -211,7 +211,7 @@ def get_use_https_attribute():
         is_list=False,
         is_multi_select=False)
     content = [
-        {"reference": "True", "data": "true"},
+        {"reference": "True", "data": True},
     ]
     return build_attribute(AUTHORITY_USE_HTTPS_ATTRIBUTE_NAME,
                            AUTHORITY_USE_HTTPS_ATTRIBUTE_UUID,

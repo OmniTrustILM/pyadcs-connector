@@ -41,8 +41,10 @@ def revoke(request_dto, uuid):
 
     session = create_session_from_authority_instance_uuid(uuid)
     session.connect()
-    session.run_ps(get_revoke_script(ca, serial_number, reason))
-    session.disconnect()
+    try:
+        session.run_ps(get_revoke_script(ca, serial_number, reason))
+    finally:
+        session.disconnect()
 
     return
 
@@ -101,12 +103,14 @@ def issue_new_certificate(uuid, certificate_request, request_format: Certificate
         certificate_request = create_cms(certificate_request, ca.name, template).decode()
     session = create_session_from_authority_instance_uuid(uuid)
     session.connect()
-    result = session.run_ps(
-        submit_certificate_request_script(
-            certificate_request, ca, template, ADCS_ISSUE_POLLING_INTERVAL, ADCS_ISSUE_POLLING_TIMEOUT
+    try:
+        result = session.run_ps(
+            submit_certificate_request_script(
+                certificate_request, ca, template, ADCS_ISSUE_POLLING_INTERVAL, ADCS_ISSUE_POLLING_TIMEOUT
+            )
         )
-    )
-    session.disconnect()
+    finally:
+        session.disconnect()
 
     # Remove new lines and empty lines to form one Base64 string
     certificate = get_certificate_data(result)

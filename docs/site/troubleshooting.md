@@ -47,7 +47,7 @@ After you correct the Secret or the database, restart the pod. The connector cre
 
 | Message | Cause | Solution |
 |---|---|---|
-| `Connection aborted` or `Remote end closed connection`, with port 5986 | The connector uses HTTP on the HTTPS port | Switch **Use HTTPS** off and on again, and save. See [Create the authority](integration-guide.md#2-create-the-authority) |
+| `Connection aborted` or `Remote end closed connection`, with port 5986 | The connector uses HTTP on the HTTPS port | Switch **Use HTTPS** on, and save. See [Create the authority](integration-guide.md#2-create-the-authority) |
 | `CERTIFICATE_VERIFY_FAILED` | The connector does not trust the certificate of the server, or the address is not a name in the certificate | [Add the CA certificate](deployment/configuration.md#trust-the-certificate-of-the-windows-server), or enter the name that is in the certificate |
 | `Failed to resolve` | The host name is unknown in the cluster | Check the name, or make it known to the DNS of the cluster |
 | `Connection refused`, or a timeout | WinRM does not listen on this port, or a firewall blocks the cluster | [Check the listener and the firewall](windows-server.md#3-choose-http-or-https) |
@@ -74,8 +74,9 @@ Log in to the server with the service account and repeat the commands in [Instal
 
 | Message | Cause | Solution |
 |---|---|---|
-| `Timeout waiting for certificate (request ...)` | The CA did not issue the certificate at once. It denied the request, or it waits for the approval of a CA manager | On the CA, open the console **Certification Authority** and look for the number of the request, as described below |
-| The same message without a number | The request did not reach the CA | Check that the CA runs, that the Windows server reaches it over RPC, that the `ConfigString` is correct, and that the account has **Request Certificates** on the CA |
+| `The CA refused the request ...` | The CA denied the request, or could not process it. The message contains the reason of the CA | Correct the cause. The request is under **Failed Requests**, as described below |
+| `Timeout waiting for certificate (request ...)` | The CA did not issue the certificate in time, or the request waits for the approval of a CA manager | On the CA, open the console **Certification Authority** and look for the number of the request, as described below |
+| Another error of `Submit`, for example `The RPC server is unavailable` | The Windows server could not send the request to the CA, or lost the connection | Check that the CA runs, that the Windows server reaches it over RPC, that the `ConfigString` is correct, and that the account has **Request Certificates** on the CA |
 | `list index out of range` | The `ConfigString` has no backslash. It must have the form `server\CA name` | Copy it from the output of `Get-CertificationAuthority` |
 | `The command line is too long` | The certificate request is too large for a Windows command, for example with an RSA key of 8192 bits, or with an RSA key of 4096 bits and more than about ten names | Use a smaller key or fewer names |
 
@@ -83,11 +84,13 @@ Where you find the request:
 
 - **Failed Requests**: the CA denied it, and shows the reason. Common reasons are that the CA does not publish the template, that the account may not enroll, or that the key is too small for the template.
 - **Pending Requests**: the template needs an approval. [Turn it off](windows-server.md#5-prepare-the-certificate-template) for this template.
-- **Issued Certificates**: the CA issued the certificate too late for the connector. Set `ADCS_ISSUE_POLLING_INTERVAL` to a higher value, for example `3000`. A [discovery](integration-guide.md#5-discover-existing-certificates) adds the certificate to the inventory.
+- **Issued Certificates**: the CA issued the certificate too late for the connector. Set `ADCS_ISSUE_POLLING_TIMEOUT` to a higher value, for example `10000`. A [discovery](integration-guide.md#5-discover-existing-certificates) adds the certificate to the inventory.
 
-## A certificate is revoked in the platform, but not in the CA
+## A certificate cannot be revoked
 
-The account may not revoke certificates, or the RA profile names another CA than the one that issued the certificate. Give the account the permission **Issue and Manage Certificates**, and revoke the certificate in the console **Certification Authority**.
+The message is `The CA did not revoke the certificate ...`. The account may not revoke certificates, or the RA profile names another CA than the one that issued the certificate. Give the account the permission **Issue and Manage Certificates**, or correct the RA profile, and revoke the certificate again.
+
+The connector up to version 1.2.1 did not notice when the CA refused a revocation. The platform can then show a certificate as revoked that is still valid in the CA. Revoke it in the console **Certification Authority**.
 
 ## A discovery fails or stays in progress
 

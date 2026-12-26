@@ -27,8 +27,8 @@ Open **Inventory > Authorities** and create an authority. Select the connector a
 | Credential Type | `Basic` |
 | Credential | The credential from step 1 |
 | ADCS server address | DNS name or IP address of the Windows server. With HTTPS, a name that is in its certificate |
-| Use HTTPS | On for HTTPS, off for HTTP. **To use HTTPS, switch it off and on again**, even if it is already on: version 1.3.0 does not accept the preselected value ([issue 151](https://github.com/OmniTrustILM/pyadcs-connector/issues/151)) |
-| WinRM Port | `5986` for HTTPS, `5985` for HTTP. The suggested value is `5985` |
+| Use HTTPS | On for HTTPS, off for HTTP. It is preselected |
+| WinRM Port | `5986` for HTTPS, `5985` for HTTP. The suggested value is `5985`, so change it if you use HTTPS |
 | WinRM Transport | `CredSSP` |
 
 The connector logs in to the server before it saves the authority. If this fails, see [Troubleshooting](troubleshooting.md#an-authority-cannot-be-saved).
@@ -51,7 +51,7 @@ Enable the RA profile. If the lists are empty, see [Troubleshooting](troubleshoo
 Open **Certificates**, create a certificate, and select the RA profile. The connector sends the request to the CA and returns the certificate. You enter no settings of AD CS here: the CA and the template come from the RA profile.
 
 - **Renew** requests a new certificate from the same CA with the same template.
-- **Revoke** revokes the certificate in the CA. The connector may not notice when the CA refuses this, for example because the service account may not manage certificates. The platform then shows the certificate as revoked, but it is still valid in the CA. After the first revocation, check that the CA lists the certificate under **Revoked Certificates**. For the reasons `privilegeWithdrawn` and `aACompromise`, the connector revokes the certificate as `Unspecified`. The certificate appears in the next CRL of the CA.
+- **Revoke** revokes the certificate in the CA. It fails if the CA does not list the certificate as revoked afterwards, for example because the service account may not manage certificates. For the reasons `privilegeWithdrawn` and `aACompromise`, the connector revokes the certificate as `Unspecified`. The certificate appears in the next CRL of the CA.
 
 The console **Certification Authority** on the CA shows the certificate under **Issued Certificates** or **Revoked Certificates**.
 
@@ -69,5 +69,3 @@ The console **Certification Authority** on the CA shows the certificate under **
 | Issued After | Only certificates that are valid from this date or later |
 
 The discovery finds issued and revoked certificates, also expired ones. The first run over a large CA can take long. By default, the platform stops waiting after 12 hours. For a very large CA, run several discoveries with different templates. For regular runs, set **Issued After**.
-
-Run one discovery for each CA. If one discovery covers several CAs, the platform shows the name of the first CA for all certificates ([issue 167](https://github.com/OmniTrustILM/pyadcs-connector/issues/167)).

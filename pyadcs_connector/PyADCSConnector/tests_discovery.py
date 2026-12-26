@@ -19,9 +19,12 @@ from PyADCSConnector.objects.discovery_history_request_dto import DiscoveryHisto
 from PyADCSConnector.services import certificate_cleanup
 from PyADCSConnector.services.attributes.discovery_attributes import (
     DISCOVERY_AUTHORITY_INSTANCE_ATTRIBUTE_NAME,
+    DISCOVERY_CA_NAME_ATTRIBUTE_NAME,
     DISCOVERY_CONFIGSTRING_ATTRIBUTE_NAME,
     DISCOVERY_SELECT_CA_METHOD_ATTRIBUTE_NAME,
+    DISCOVERY_TEMPLATE_NAME_ATTRIBUTE_NAME,
 )
+from PyADCSConnector.services.attributes.metadata_attributes import METADATA_CA_NAME_ATTRIBUTE_NAME
 from PyADCSConnector.services.certificate_cleanup import run_cleanup_once
 from PyADCSConnector.services.discovery_history import (
     create_discovery_history,
@@ -31,7 +34,7 @@ from PyADCSConnector.services.discovery_history import (
 )
 from PyADCSConnector.utils.certificate_fingerprint import certificate_fingerprint
 from PyADCSConnector.utils.discovery_status import DiscoveryStatus
-from PyADCSConnector.utils.dump_parser import DumpParser, ParseResult
+from PyADCSConnector.utils.dump_parser import AuthorityData, DumpParser, ParseResult, TemplateData
 from PyADCSConnector.views.discovery_history import discovery_operations
 
 
@@ -176,6 +179,47 @@ class DiscoveryDeduplicationTests(TransactionTestCase):
         self.assertEqual(resp2.certificate_data[0]["uuid"], link2.uuid)
         self.assertEqual(resp2.certificate_data[0]["base64Content"], shared_cert)
         self.assertEqual(resp2.certificate_data[0]["meta"], link2.meta)
+
+    def test_certificates_of_several_cas_show_their_own_ca(self):
+        """With and without selected templates, every certificate carries the
+        name of the CA that it was read from."""
+        cas = [AuthorityData(name, name, "ca.example.local", f"ca.example.local\\{name}", "", True, False, True,
+                             "Running") for name in ("First CA", "Second CA")]
+        template = TemplateData("WebServer", "Web Server", "1", "1", "1.2.3")
+
+        for case, templates in (("all-templates", []), ("one-template", [template])):
+            with self.subTest(case):
+                request_dto = self._request_dto(f"disco-cas-{case}")
+                request_dto["attributes"] = [
+                    {"name": DISCOVERY_SELECT_CA_METHOD_ATTRIBUTE_NAME, "content": [{"data": "search"}]},
+                    request_dto["attributes"][1],
+                    {"name": DISCOVERY_CA_NAME_ATTRIBUTE_NAME, "content": [{"data": ca.to_dict()} for ca in cas]},
+                    {"name": DISCOVERY_TEMPLATE_NAME_ATTRIBUTE_NAME,
+                     "content": [{"data": t.to_dict()} for t in templates]},
+                ]
+                expected = {self._b64(f"{case}-{ca.name}"): ca.name for ca in cas}
+                discovery_history = create_discovery_history(request_dto)
+                self._discovery_ids.append(discovery_history.id)
+
+                session = MagicMock()
+                session.run_ps.side_effect = lambda script: script
+
+                with patch(
+                    "PyADCSConnector.services.discovery_history.create_session_from_authority_instance",
+                    return_value=session,
+                ), patch.object(DumpParser, "parse_certificates", side_effect=lambda script, expected=expected: [
+                        ParseResult("WebServer", content) for content, ca_name in expected.items()
+                        if f'-Name "{ca_name}"' in script]):
+                    discover_certificates(request_dto, discovery_history)
+
+                found = {
+                    link.certificate.base64content: content["data"]
+                    for link in DiscoveryCertificate.objects.select_related("certificate").filter(
+                        discovery_id=discovery_history.id)
+                    for attribute in link.meta if attribute["name"] == METADATA_CA_NAME_ATTRIBUTE_NAME
+                    for content in attribute["content"]
+                }
+                self.assertEqual(found, expected)
 
     def test_duplicate_within_one_discovery_preserves_both_rows(self):
         """The same certificate discovered twice within a single discovery
