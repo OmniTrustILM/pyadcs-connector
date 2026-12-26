@@ -24,10 +24,9 @@ class UseHttpsAttributeTests(TestCase):
         self.assertIs(get_use_https_attribute()["content"][0]["data"], True)
 
     @patch("PyADCSConnector.services.authority_instance.create_session_from_authority_instance")
-    def test_authority_with_preselected_value_uses_https(self, create_session):
+    def test_authority_with_preselected_values_uses_https_and_its_port(self, create_session):
         entered = {
             "authority_server_address": "ca.example.local",
-            "authority_winrm_port": 5986,
             "authority_winrm_transport": "credssp",
             "authority_credential": {"attributes": []},
         }
@@ -40,7 +39,9 @@ class UseHttpsAttributeTests(TestCase):
             {"name": "preselected-https", "kind": "PyADCS-WinRM", "attributes": attributes})
 
         self.addCleanup(authority.delete)
-        self.assertIs(AuthorityInstance.objects.get(uuid=authority.uuid).https, True)
+        saved = AuthorityInstance.objects.get(uuid=authority.uuid)
+        self.assertIs(saved.https, True)
+        self.assertEqual(saved.port, 5986)
 
 
 class DumpCertificatesScriptTests(SimpleTestCase):

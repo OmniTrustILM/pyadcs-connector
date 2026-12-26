@@ -28,7 +28,7 @@ Open **Inventory > Authorities** and create an authority. Select the connector a
 | Credential | The credential from step 1 |
 | ADCS server address | DNS name or IP address of the Windows server. With HTTPS, a name that is in its certificate |
 | Use HTTPS | On for HTTPS, off for HTTP. It is preselected |
-| WinRM Port | `5986` for HTTPS, `5985` for HTTP. The suggested value is `5985`, so change it if you use HTTPS |
+| WinRM Port | `5986` for HTTPS, `5985` for HTTP. The suggested value is `5986`, so change it if you use HTTP |
 | WinRM Transport | `CredSSP` |
 
 The connector logs in to the server before it saves the authority. If this fails, see [Troubleshooting](troubleshooting.md#an-authority-cannot-be-saved).
