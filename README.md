@@ -41,9 +41,9 @@ PyADCS `Connector` is provided as a Docker container. Pull the image with `docke
 | `DATABASE_SCHEMA`             | Database schema to use                                             | ![](https://img.shields.io/badge/-NO-red.svg)      | `pyadcs`      |
 | `LOG_LEVEL`                   | Logging level, allowed values are `INFO`, `DEBUG`, `ERROR`, `WARN` | ![](https://img.shields.io/badge/-NO-red.svg)      | `INFO`        |
 | `ADCS_SEARCH_PAGE_SIZE`       | Number of entries to return in one page                            | ![](https://img.shields.io/badge/-NO-red.svg)      | `1000`        |
-| `ADCS_ISSUE_POLLING_INTERVAL` | Interval in milliseconds to poll for issued certificates           | ![](https://img.shields.io/badge/-NO-red.svg)      | `100`         |
-| `ADCS_ISSUE_POLLING_TIMEOUT`  | Timeout in milliseconds to wait for issued certificates            | ![](https://img.shields.io/badge/-NO-red.svg)      | `3000`        |
-| `GUNICORN_WORKERS`            | Number of Gunicorn worker processes                                | ![](https://img.shields.io/badge/-NO-red.svg)      | CPU count     |
+| `ADCS_ISSUE_POLLING_INTERVAL` | Time in milliseconds before the second check for the certificate   | ![](https://img.shields.io/badge/-NO-red.svg)      | `100`         |
+| `ADCS_ISSUE_POLLING_TIMEOUT`  | Timeout in milliseconds, has no effect at present                  | ![](https://img.shields.io/badge/-NO-red.svg)      | `3000`        |
+| `GUNICORN_WORKERS`            | Number of Gunicorn worker processes                                | ![](https://img.shields.io/badge/-NO-red.svg)      | CPU count of the node |
 | `GUNICORN_THREADS`            | Number of threads per Gunicorn worker                              | ![](https://img.shields.io/badge/-NO-red.svg)      | `4`           |
 | `CERTIFICATE_CLEANUP_ENABLED` | Enables the scheduled orphaned-certificate cleanup                 | ![](https://img.shields.io/badge/-NO-red.svg)      | `true`        |
 | `CERTIFICATE_CLEANUP_INTERVAL_SECONDS` | Interval in seconds between orphaned-certificate cleanup runs | ![](https://img.shields.io/badge/-NO-red.svg)      | `86400`       |
@@ -58,3 +58,12 @@ PyADCS `Connector` runs a scheduled background task that removes orphaned certif
 - `CERTIFICATE_CLEANUP_BATCH_SIZE` — how many certificates are removed per transaction (default `1000`). The cleanup deletes in batches and releases its lock between them, so a large backlog cannot hold up certificate discovery.
 
 The cleanup runs in a background thread of the served application, at most once per interval across all workers. Two deployment notes: `manage.py runserver` also starts it (set `CERTIFICATE_CLEANUP_ENABLED=false` for local development if that is unwanted), and Gunicorn must not be run with `--preload`, which imports the application in the pre-fork master so the thread starts there and is not inherited by the workers, moving the cleanup outside the worker lifecycle.
+
+## Documentation and deployment
+
+| Path | Contents |
+|---|---|
+| [`docs/site`](docs/site/overview.md) | User documentation: overview, preparation of the Windows server, deployment, integration guide, operation and troubleshooting |
+| [`deploy/charts/pyadcs-connector`](deploy/charts/pyadcs-connector/README.md) | Helm chart |
+| [`deploy/operator`](deploy/operator/README.md) | `Connector` resource for the ILM operator |
+| [`connector.yaml`](connector.yaml) | Connector descriptor |

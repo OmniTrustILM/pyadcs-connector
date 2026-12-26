@@ -1,0 +1,218 @@
+apiVersion: catalog.otilm.com/v1
+kind: Connector
+metadata:
+  id: pyadcs-connector
+  name: PyADCS Connector
+  description: Issues, renews, revokes and discovers certificates of Microsoft Active Directory Certificate Services (AD CS) over WinRM.
+  vendor: OmniTrust
+  license: Apache-2.0
+  owner: { team: OmniTrustILM/connectors }
+  support: official
+  keywords: [authority, discovery, adcs, microsoft, active-directory, winrm, credssp]
+  lifecycle: active
+  repository: https://github.com/OmniTrustILM/pyadcs-connector
+spec:
+  capabilities:
+    v1:
+      functionGroups:
+        - code: authorityProvider
+          kinds:
+            - PyADCS-WinRM
+        - code: discoveryProvider
+          kinds:
+            - PyADCS-WinRM
+  compatibility:
+    platform: "^2.21.0"
+    operator: "^1.1.0"
+    architectures: [amd64, arm64]
+  registration:
+    defaultName: PyADCS-Connector
+    authTypes: [none]
+  requirements:
+    database: true
+    egress: WinRM on port 5985 (HTTP) or 5986 (HTTPS) to the Windows servers.
+  operations:
+    multipleReplicas: true
+    rollout: rolling
+    upgrade: guided
+  sizing:
+    basis: estimated
+    replicas: { minimum: 1, highAvailability: 2 }
+    containers:
+      - name: connector
+        requests: { cpu: 100m, memory: 400M }
+    database: { initial: 16Mi }
+    scalesWith: Number of certificate operations at the same time, and the number of discovered certificates
+    notes: "Each worker process needs about 30 MB. The default is one worker for each CPU of the node, also when the container has a CPU limit, so set GUNICORN_WORKERS."
+  docs: { path: docs/site }
+  deployment:
+    kubernetes:
+      image: hub.omnitrustregistry.com/ilm/pyadcs-connector
+      chart:
+        name: pyadcs-connector
+        path: deploy/charts/pyadcs-connector
+      operator:
+        manifest: deploy/operator/pyadcs-connector.connector.yaml
+      port: 8080
+      parameters:
+        - name: DATABASE_HOST
+          title: Database host
+          description: Host of the PostgreSQL server. The chart reads it from the Secret named by existingSecret, or from the Secret it creates from its database values.
+          type: string
+          required: true
+          secret: false
+          advanced: false
+          bind: { secretRef: { name: pyadcs-connector-credentials, key: database_host } }
+        - name: DATABASE_PORT
+          title: Database port
+          description: Port of the PostgreSQL server. The chart reads it from the Secret named by existingSecret, or from the Secret it creates from its database values.
+          type: integer
+          required: true
+          secret: false
+          advanced: false
+          bind: { secretRef: { name: pyadcs-connector-credentials, key: database_port } }
+        - name: DATABASE_NAME
+          title: Database name
+          description: Name of the database. The chart reads it from the Secret named by existingSecret, or from the Secret it creates from its database values.
+          type: string
+          required: true
+          secret: false
+          advanced: false
+          bind: { secretRef: { name: pyadcs-connector-credentials, key: database_name } }
+        - name: DATABASE_USER
+          title: Database user
+          description: Database user. The chart reads it from the Secret named by existingSecret, or from the Secret it creates from its database values.
+          type: string
+          required: true
+          secret: true
+          advanced: false
+          bind: { secretRef: { name: pyadcs-connector-credentials, key: database_user } }
+        - name: DATABASE_PASSWORD
+          title: Database password
+          description: Database password. The chart reads it from the Secret named by existingSecret, or from the Secret it creates from its database values.
+          type: string
+          required: true
+          secret: true
+          advanced: false
+          bind: { secretRef: { name: pyadcs-connector-credentials, key: database_password } }
+        - name: LOG_LEVEL
+          title: Log level
+          description: Level of the log, DEBUG, INFO, WARN or ERROR. DEBUG can write sensitive data to the log.
+          type: string
+          default: INFO
+          required: false
+          secret: false
+          advanced: false
+          bind: { env: LOG_LEVEL }
+        - name: GUNICORN_WORKERS
+          title: Worker processes
+          description: Number of worker processes. Without it, the connector starts one for each CPU of the node.
+          type: integer
+          required: false
+          secret: false
+          advanced: false
+          bind: { env: GUNICORN_WORKERS }
+        - name: DATABASE_SCHEMA
+          title: Database schema
+          description: Database schema the connector creates, migrates and uses.
+          type: string
+          default: pyadcs
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: DATABASE_SCHEMA }
+        - name: GUNICORN_THREADS
+          title: Threads per worker
+          description: Requests that one worker answers at the same time.
+          type: integer
+          default: 4
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: GUNICORN_THREADS }
+        - name: REQUESTS_CA_BUNDLE
+          title: CA certificates
+          description: File with the CA certificates that the connector trusts. The chart sets it from trusted.certificates.
+          type: string
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: REQUESTS_CA_BUNDLE }
+        - name: HTTP_PROXY
+          title: HTTP proxy
+          description: Proxy for HTTP connections, also to the Windows servers.
+          type: string
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: HTTP_PROXY }
+        - name: HTTPS_PROXY
+          title: HTTPS proxy
+          description: Proxy for HTTPS connections, also to the Windows servers.
+          type: string
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: HTTPS_PROXY }
+        - name: NO_PROXY
+          title: Hosts without proxy
+          description: Hosts that the connector reaches without the proxy.
+          type: string
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: NO_PROXY }
+        - name: ADCS_SEARCH_PAGE_SIZE
+          title: Discovery page size
+          description: Certificates that a discovery reads from the CA in one step.
+          type: integer
+          default: 1000
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: ADCS_SEARCH_PAGE_SIZE }
+        - name: ADCS_ISSUE_POLLING_INTERVAL
+          title: Issue polling interval
+          description: Time in milliseconds before the connector checks again whether the CA issued the certificate.
+          type: integer
+          default: 100
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: ADCS_ISSUE_POLLING_INTERVAL }
+        - name: ADCS_ISSUE_POLLING_TIMEOUT
+          title: Issue polling timeout
+          description: Time in milliseconds to wait for the certificate. Has no effect in version 1.3.0.
+          type: integer
+          default: 3000
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: ADCS_ISSUE_POLLING_TIMEOUT }
+        - name: CERTIFICATE_CLEANUP_ENABLED
+          title: Database clean-up
+          description: Removes certificates that no discovery uses from the database of the connector.
+          type: boolean
+          default: true
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: CERTIFICATE_CLEANUP_ENABLED }
+        - name: CERTIFICATE_CLEANUP_INTERVAL_SECONDS
+          title: Clean-up interval
+          description: Time in seconds between two clean-ups.
+          type: integer
+          default: 86400
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: CERTIFICATE_CLEANUP_INTERVAL_SECONDS }
+        - name: CERTIFICATE_CLEANUP_BATCH_SIZE
+          title: Clean-up batch size
+          description: Certificates that the clean-up deletes in one transaction.
+          type: integer
+          default: 1000
+          required: false
+          secret: false
+          advanced: true
+          bind: { env: CERTIFICATE_CLEANUP_BATCH_SIZE }
