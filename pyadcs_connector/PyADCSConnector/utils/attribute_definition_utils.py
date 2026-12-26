@@ -35,7 +35,6 @@ def get_attribute_content(attribute_name, attributes):
 
 def merge_attributes(request_attributes, original_attributes):
     merged_attributes = list()
-    print(request_attributes)
     request_attributes_by_uuid = {val["name"]: val for val in request_attributes}
     for i in original_attributes:
         if i["name"] in request_attributes_by_uuid.keys():
