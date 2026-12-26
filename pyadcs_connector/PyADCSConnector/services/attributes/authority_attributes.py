@@ -211,7 +211,7 @@ def get_use_https_attribute():
         is_list=False,
         is_multi_select=False)
     content = [
-        {"reference": "True", "data": "true"},
+        {"reference": "True", "data": True},
     ]
     return build_attribute(AUTHORITY_USE_HTTPS_ATTRIBUTE_NAME,
                            AUTHORITY_USE_HTTPS_ATTRIBUTE_UUID,
@@ -233,7 +233,7 @@ def get_winrm_port_attribute():
         is_list=False,
         is_multi_select=False)
     content = [
-        {"reference": "5985", "data": "5985"},
+        {"reference": "5986", "data": 5986},
     ]
     return build_attribute(AUTHORITY_WINRM_PORT_ATTRIBUTE_NAME,
                            AUTHORITY_WINRM_PORT_ATTRIBUTE_UUID,

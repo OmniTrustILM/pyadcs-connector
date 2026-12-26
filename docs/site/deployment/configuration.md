@@ -30,7 +30,7 @@ The connector reads its settings from environment variables when it starts.
 | `NO_PROXY` | empty | `noProxy` | Hosts that the connector reaches without the proxy |
 | `ADCS_SEARCH_PAGE_SIZE` | `1000` | `additionalEnv.variables` | Certificates that a discovery reads from the CA in one step |
 | `ADCS_ISSUE_POLLING_INTERVAL` | `100` | `additionalEnv.variables` | Time in milliseconds before the connector checks again whether the CA issued the certificate |
-| `ADCS_ISSUE_POLLING_TIMEOUT` | `3000` | `additionalEnv.variables` | Time in milliseconds to wait for the certificate. Has no effect in version 1.3.0: the connector checks once |
+| `ADCS_ISSUE_POLLING_TIMEOUT` | `3000` | `additionalEnv.variables` | Time in milliseconds to wait for the certificate. |
 | `CERTIFICATE_CLEANUP_ENABLED` | `true` | `additionalEnv.variables` | Turns the [clean-up of the database](../operations.md#clean-up-of-the-database) on or off |
 | `CERTIFICATE_CLEANUP_INTERVAL_SECONDS` | `86400` | `additionalEnv.variables` | Time in seconds between two clean-ups |
 | `CERTIFICATE_CLEANUP_BATCH_SIZE` | `1000` | `additionalEnv.variables` | Certificates that the clean-up deletes in one transaction |

@@ -182,7 +182,7 @@ spec:
           bind: { env: ADCS_ISSUE_POLLING_INTERVAL }
         - name: ADCS_ISSUE_POLLING_TIMEOUT
           title: Issue polling timeout
-          description: Time in milliseconds to wait for the certificate. Has no effect in version 1.3.0.
+          description: Time in milliseconds to wait for the certificate.
           type: integer
           default: 3000
           required: false

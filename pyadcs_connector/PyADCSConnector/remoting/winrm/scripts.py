@@ -78,7 +78,8 @@ def select_objects(command, select_property):
 def dump_certificates_script(ca: AuthorityData, template: TemplateData or None, issued_after, page, page_size):
     commands = [IMPORT_MODULE]
     if issued_after:
-        commands.append(f'$issued_after = Get-Date -Date "{issued_after}"')
+        # the CA database compares dates in UTC, and Get-Date returns the local time of the Windows server
+        commands.append(f'$issued_after = (Get-Date -Date "{issued_after}").ToUniversalTime()')
     base_cmd = (f'Get-CertificationAuthority -Name "{ca.name}" | Get-AdcsDatabaseRow -Property "RawCertificate"'
                 f' -Page {page} -PageSize {page_size} -Filter "Request.Disposition -ge 12",'
                 f' "Request.Disposition -le 21"')
@@ -98,37 +99,33 @@ def dump_certificates_script(ca: AuthorityData, template: TemplateData or None, 
 
 def submit_certificate_request_script(request, ca: AuthorityData, template: TemplateData,
                                       polling_interval=100, timeout=3000):
+    # Dispositions: 0 = incomplete, 1 = error, 2 = denied, 3 = issued, 5 = pending.
+    # The request is part of the Windows command line, which is limited to 8191 characters: keep the script short.
     script = f"""{IMPORTS}
+$ErrorActionPreference = "Stop"
 $config = "{ca.config_string}"
 $template = "CertificateTemplate:{template.name}"
-$encoding = 0x1
-$pollMilliseconds = {polling_interval}
-$timeoutMilliseconds = {timeout}
 
 $csr = "{request}"
 
 $req = New-Object -ComObject CertificateAuthority.Request
 
 $disposition = $req.Submit(0xff, $csr, $template, $config)
-$requestId   = $req.GetRequestId()
+$requestId = $req.GetRequestId()
 
-if ($disposition -eq 0 -or $disposition -eq 3) {{
-    $certB64 = $req.GetCertificate($encoding)
-}} else {{
-    do {{
-        Start-Sleep -Milliseconds $pollMilliseconds
-        $elapsed += $pollMilliseconds
-        $disposition = $req.RetrievePending($requestId, $config)
-    }} until ($disposition -eq 3 -or $elapsed -ge $timeout)   # 3 = issued
-
-    if ($disposition -eq 3) {{
-        $certB64 = $req.GetCertificate($encoding)
-    }} else {{
-        throw "Timeout waiting for certificate (request $requestId)."
-    }}
+$deadline = (Get-Date).AddMilliseconds({timeout})
+while ($disposition -notin 1, 2, 3 -and (Get-Date) -lt $deadline) {{
+    Start-Sleep -Milliseconds {polling_interval}
+    $disposition = $req.RetrievePending($requestId, $config)
 }}
 
-$certB64
+if ($disposition -in 1, 2) {{
+    throw "The CA refused the request ${{requestId}}: $($req.GetDispositionMessage()) ($($req.GetLastStatus().ToString('X8')))"
+}}
+if ($disposition -ne 3) {{
+    throw "Timeout waiting for certificate (request $requestId)."
+}}
+$req.GetCertificate(1)
 """
     return script
 
@@ -155,8 +152,16 @@ def identify_certificate_script(serial_number, ca: AuthorityData):
 def get_revoke_script(ca: AuthorityData, certificate_serial_number: str, reason: str) -> str:
     adcs_reason = CertificateRevocationReason.from_string(reason).to_string_ps_value()
 
+    # Revoke-Certificate does not fail when the CA refuses the revocation, and its result code can be 0 even then,
+    # so the script checks the state of the certificate in the CA.
     return '\n'.join([
         IMPORT_MODULE,
-        f"Get-CertificationAuthority -Name \"{ca.name}\" | Get-IssuedRequest -Filter"
-        f" \"SerialNumber -eq {certificate_serial_number}\" | Revoke-Certificate -Reason \"{adcs_reason}\""
+        f'$ca = Get-CertificationAuthority -Name "{ca.name}"',
+        f'$result = $ca | Get-IssuedRequest -Filter "SerialNumber -eq {certificate_serial_number}"'
+        f' | Revoke-Certificate -Reason "{adcs_reason}"',
+        f'if (-not ($ca | Get-RevokedRequest -Filter "SerialNumber -eq {certificate_serial_number}")) {{',
+        f'    throw "The CA did not revoke the certificate {certificate_serial_number}.'
+        ' $(if ($result.HResult) { $result.StatusMessage })"',
+        '}',
+        '$result'
     ])
