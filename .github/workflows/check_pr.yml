@@ -2,6 +2,8 @@ name: "Check PR"
 on:
   pull_request:
     branches: [main*]
+  push:
+    branches: [main]
 concurrency:
   group: pr-${{ github.event.pull_request.number || github.ref }}-build-pr
   cancel-in-progress: true
@@ -43,6 +45,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r pyadcs_connector/requirements.txt coverage
       - name: Dependency review
+        if: github.event_name == 'pull_request' # it compares two commits of a pull request
         uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
         with:
           fail-on-severity: high
@@ -50,21 +53,7 @@ jobs:
         run: |
           coverage run pyadcs_connector/manage.py test PyADCSConnector
           coverage xml -o coverage.xml
-      - name: Prepare PR context artifact
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
-          RUN_ID: ${{ github.run_id }}
-        run: |
-          jq -n --arg pr_number "$PR_NUMBER" --arg head_sha "$HEAD_SHA" --arg head_repo "$HEAD_REPO" \
-             --arg head_branch "$HEAD_BRANCH" --arg base_ref "$BASE_REF" --arg run_id "$RUN_ID" \
-             '{pr_number:$pr_number,head_sha:$head_sha,head_repo:$head_repo,head_branch:$head_branch,base_ref:$base_ref,run_id:$run_id}' \
-             > pr-context.json
-          cat pr-context.json
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: pr-context, path: pr-context.json, retention-days: 1, if-no-files-found: error }
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: coverage-report, path: coverage.xml, if-no-files-found: error }
+      - name: Hand over the analysis inputs
+        uses: OmniTrustILM/.github/.github/actions/sonar-inputs@main
+        with:
+          paths: coverage.xml
