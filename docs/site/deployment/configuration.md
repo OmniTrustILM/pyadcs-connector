@@ -24,7 +24,7 @@ The connector reads its settings from environment variables when it starts.
 | `LOG_LEVEL` | `INFO` | `logging.level` | Level of the log: `DEBUG`, `INFO`, `WARN` or `ERROR`. Write it in capital letters: the connector does not start with an unknown value such as `info`. `DEBUG` can write sensitive data to the log |
 | `GUNICORN_WORKERS` | number of CPUs of the node | `additionalEnv.variables` | Number of worker processes, see [Processes and memory](../operations.md#processes-and-memory) |
 | `GUNICORN_THREADS` | `4` | `additionalEnv.variables` | Requests that one worker answers at the same time |
-| `REQUESTS_CA_BUNDLE` | empty | set from `trusted.certificates` | File with the CA certificates that the connector trusts |
+| `REQUESTS_CA_BUNDLE` | empty | set from `trusted` | File with the CA certificates that the connector trusts |
 | `HTTP_PROXY` | empty | `httpProxy` | Proxy for HTTP connections |
 | `HTTPS_PROXY` | empty | `httpsProxy` | Proxy for HTTPS connections |
 | `NO_PROXY` | empty | `noProxy` | Hosts that the connector reaches without the proxy |
@@ -58,6 +58,15 @@ With HTTPS, the connector checks the certificate of the Windows server. Give it 
 
 With Helm, set the chart value `trusted.certificates`, as shown in the [Helm guide](helm.md#1-write-the-values).
 
+If the certificates are already in a Secret of your own in the namespace, name the Secret instead. It cannot be the Secret `trusted-certificates-pyadcs-connector`, which belongs to the chart. After you change your Secret, restart the pod yourself:
+
+```yaml
+trusted:
+  existingSecret:
+    name: windows-server-ca
+    key: ca.crt
+```
+
 With the Kubernetes Operator, save the certificates as `ca.crt` and create a ConfigMap:
 
 ```bash
@@ -89,4 +98,4 @@ In the platform chart, `global.httpProxy`, `global.httpsProxy` and `global.noPro
 
 ## Credentials in the chart values
 
-Without `existingSecret`, the chart creates the Secret `pyadcs-connector-secret` from the `database` values, and connects through the PgBouncer of the platform at `pg-bouncer-service:5432`. Set `global.database.pgBouncer.enabled` to `false` to connect to `database.host` directly. A value in `global.database` takes precedence over the one in `database`. Helm keeps these values in its release history, so prefer your own Secret. Your Secret must have another name than this one.
+Without `existingSecret`, the chart creates the Secret `pyadcs-connector-secret` from the `database` values, and connects through the PgBouncer of the platform at `pg-bouncer-service:5432`. Set `global.database.pgBouncer.enabled` to `false` to connect to `database.host` directly. A value in `global.database` takes precedence over the one in `database`. Helm keeps these values in its release history, so prefer your own Secret. Your Secret must have another name than this one. When you change these values and upgrade, the pod restarts.

@@ -49,8 +49,8 @@ kubectl -n ilm create secret generic pyadcs-connector-credentials \
 | | [Helm](helm.md) | [Kubernetes Operator](operator.md) |
 |---|---|---|
 | You write | A values file | A `Connector` resource |
-| Registration in the platform | By hand | By hand |
-| Network access | You restrict it with a NetworkPolicy | The operator creates a NetworkPolicy |
+| Registration in the platform | By hand, or automatic if you set it | By hand |
+| Network access | You switch on a NetworkPolicy in the values | The operator creates a NetworkPolicy |
 | Requires | Helm 3.8 or later | Kubernetes Operator 1.1.0 or later |
 
 ### As part of the platform chart
@@ -60,24 +60,31 @@ If you installed the platform with its Helm chart, you can deploy the connector 
 To deploy it:
 
 1. [Create the Secret](#2-create-the-secret) as above. To use the database of the platform, enter its address, name, user and password.
-2. [Restrict the network access](helm.md#2-restrict-network-access). Also admit the job that registers the connectors: add another entry under `from`, with the name of your platform release:
-
-   ```yaml
-   - podSelector:
-       matchLabels:
-         batch.kubernetes.io/job-name: <PLATFORM_RELEASE>-register-connectors-job
-   ```
-
-3. Add this to the values of the platform, and upgrade it:
+2. Add this to the values of the platform, with the name of your platform release:
 
    ```yaml
    pyAdcsConnector:
      enabled: true
      existingSecret: pyadcs-connector-credentials
+     networkPolicy:
+       enabled: true
+       ingress:
+         - podSelector:
+             matchLabels:
+               app.kubernetes.io/name: platform-core
+         - podSelector:
+             matchLabels:
+               batch.kubernetes.io/job-name: <PLATFORM_RELEASE>-register-connectors-job
+         - podSelector:
+             matchLabels:
+               app.kubernetes.io/component: test-connection
    ```
+
+   The policy [restricts the network access](helm.md#2-restrict-network-access) to ILM Core, to the job that registers the connectors, and to the pod that `helm test` starts. It needs version 1.3.0 of the connector. Platform chart 2.21.0 installs an older version that ignores `networkPolicy`: with it, first create a NetworkPolicy of your own that admits the same pods to port 8080.
 
    Other values of the connector, such as `trusted.certificates`, also belong under `pyAdcsConnector`. If the platform has a value in `global.trusted.certificates`, the connector uses only that one. Then add the CA of the Windows server there.
 
+3. Upgrade the platform.
 4. In the platform, open **Connectors** and approve `PyADCS-Connector`.
 
 Continue with the [integration guide](../integration-guide.md).
